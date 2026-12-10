@@ -1,10 +1,14 @@
 //! 顶部面板（菜单栏）。
 
-use egui::{Image, ThemePreference, Widget};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ui::widgets::icons::DOOR;
+#[cfg(not(target_arch = "wasm32"))]
+use egui::Widget;
+use egui::{Image, ThemePreference};
 
 use crate::ui::{
   page::FrameCtx,
-  widgets::icons::{DISPLAY, DOOR, INFO, LIST, MOON, SUN},
+  widgets::icons::{DISPLAY, INFO, LIST, MOON, SUN},
 };
 
 /// 绘制顶部面板（菜单栏）
@@ -36,8 +40,10 @@ pub fn show_top_panel(ui: &mut egui::Ui, about_open: &mut bool, f_ctx: FrameCtx)
             ui.close();
           }
 
+          #[cfg(not(target_arch = "wasm32"))]
           ui.separator();
 
+          #[cfg(not(target_arch = "wasm32"))]
           if egui::Button::new((
             Image::new(DOOR)
               .tint(svg_icon_color)

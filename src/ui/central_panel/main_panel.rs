@@ -32,13 +32,9 @@ impl App {
 
       egui::ScrollArea::vertical().show(ui, |ui| {
         // 功能选择“标签”页
-        ui.columns_const(|columns: &mut [egui::Ui; CommandEnum::ALL.len()]| {
-          for i in 0..CUSTOM_ORDER_COMMANDS.len() {
-            columns[i].selectable_value(
-              &mut self.command,
-              CUSTOM_ORDER_COMMANDS[i],
-              command_atoms(CUSTOM_ORDER_COMMANDS[i], f_ctx),
-            );
+        ui.horizontal_wrapped(|ui| {
+          for command in CUSTOM_ORDER_COMMANDS {
+            ui.selectable_value(&mut self.command, command, command_atoms(command, f_ctx));
           }
         });
         // 显示对应的功能页面
@@ -108,6 +104,13 @@ impl App {
         });
 
         // 显示输出日志（概要）
+        #[cfg(target_arch = "wasm32")]
+        if let Some(download) = &self.download {
+          if let Err(message) = crate::web::show_download(ui, download) {
+            self.fail(message);
+          }
+        }
+
         if enable_copy_button {
           let time_stamp = match self.command {
             CommandEnum::First => self.c1.time(),

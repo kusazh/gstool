@@ -3,10 +3,9 @@
 //! ui侧只能经`request()`追加待办的request；
 //! 唯一进行IO操作的地方是`logic()`与`run()`。
 
-use std::{
-  fmt::Write as _,
-  path::{Path, PathBuf},
-};
+use std::{fmt::Write as _, path::Path};
+
+use crate::io::InputFile;
 
 use crate::{
   core::rom::{
@@ -22,6 +21,7 @@ use crate::{
 /// 载入的输入ROM的信息（路径与CRC32成对存在）
 #[derive(Debug, Clone)]
 pub struct RomInput {
+  pub file: InputFile,
   /// 输入ROM的路径
   pub path: String,
   /// 输入ROM的的CRC32（选文件时由 `classify_rom_file` 得到）
@@ -50,7 +50,7 @@ pub struct PatchRomState {
 #[derive(Debug, Clone)]
 pub enum PatchRomRequest {
   /// 读取并分类用户选中的 ROM（读文件必须等 `logic()`）
-  Load(PathBuf),
+  Load(InputFile),
 }
 
 impl PatchRomState {
@@ -101,10 +101,11 @@ impl PatchRomState {
           match result {
             Ok(PatchSource::Patchable { crc32 }) => {
               self.input = Some(RomInput {
-                path: path.to_string_lossy().into_owned(),
+                path: path.display_name(),
+                file: path.clone(),
                 crc32,
               });
-              self.display_path = path.to_string_lossy().to_string();
+              self.display_path = path.display_name();
             }
             Ok(PatchSource::AlreadyLatestChinese) => {
               return Err("输入的是已经应用了最新版汉化补丁的ROM文件！".to_owned());
@@ -126,7 +127,7 @@ impl PatchRomState {
       return Err("请先选择要打补丁的 ROM 文件！".to_owned());
     };
 
-    let rom = read_bytes(Path::new(&input.path), Some(MAX_ROM_SIZE)).map_err(|e| e.to_string())?;
+    let rom = read_bytes(&input.file, Some(MAX_ROM_SIZE)).map_err(|e| e.to_string())?;
     let patched = apply_chinese_patch(rom).map_err(|e| e.to_string())?;
 
     let out_dir = resolve_output_dir_single(

@@ -21,8 +21,8 @@ use crate::{
 };
 
 const DESC_C3: &str = r"使用该功能可辅助修改《黄金太阳 开启的封印》主角团的名字：
-左侧：输入自定义的角色名，点击“运行”可查看在起名界面输入这些名字的方式
-右侧：可读取存档并将左侧运行后的自定义名字写入其中
+名字输入：输入自定义的角色名，点击“运行”可查看在起名界面输入这些名字的方式
+存档修改：可读取存档并将运行后的自定义名字写入其中
 
 注：
 1. 非日版存档载入时会自动转换为新汉化版默认名 + 日版构建日期（只影响输出文件）
@@ -38,10 +38,16 @@ pub fn show(ui: &mut Ui, state: &mut CustomNameState, f_ctx: FrameCtx) -> Vec<Ap
 
   ui.add_space(16.0);
 
-  ui.columns_const(|[left, right]| {
-    show_name_inputs(left, state, f_ctx);
-    show_save_panel(right, state, f_ctx);
-  });
+  if ui.available_width() < 700.0 {
+    show_name_inputs(ui, state, f_ctx);
+    ui.add_space(8.0);
+    show_save_panel(ui, state, f_ctx);
+  } else {
+    ui.columns_const(|[left, right]| {
+      show_name_inputs(left, state, f_ctx);
+      show_save_panel(right, state, f_ctx);
+    });
+  }
 
   // 因为无跨功能请求，所以是空的Vec
   Vec::new()
@@ -123,7 +129,7 @@ fn show_save_panel(ui: &mut Ui, state: &mut CustomNameState, f_ctx: FrameCtx) {
           .on_hover_text("只修改勾选的槽位。");
         ui.end_row();
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
           for i in 0..3 {
             let is_clear_data = state.save_slots.slots[i]
               .as_ref()
@@ -191,7 +197,7 @@ fn show_save_panel(ui: &mut Ui, state: &mut CustomNameState, f_ctx: FrameCtx) {
 /// 右栏的禁用原因提示；全部满足时返回 `None`
 fn save_hint(state: &CustomNameState) -> &'static str {
   if !state.has_run() {
-    "请先在左侧填写名字并点击“运行”。"
+    "请先填写名字并点击“运行”。"
   } else if state.names_changed_since_run() {
     // 如果名字修改了，上次的编码结果已经过期，所以先提示重新运行一遍
     "名字已修改，请重新运行。"

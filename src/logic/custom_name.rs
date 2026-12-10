@@ -6,7 +6,9 @@
 //! 写存档的字节级操作在`core/save/name_write.rs`，本模块只负责
 //! 读文件、识别版本、决定“哪些名字写进哪个槽位”、以及输出路径与提示。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+use crate::io::InputFile;
 
 use crate::{
   core::{
@@ -89,7 +91,7 @@ pub struct CustomNameState {
 #[derive(Debug, Clone)]
 pub enum CustomNameRequest {
   /// 读取并识别用户选中的存档文件
-  LoadSave(PathBuf),
+  LoadSave(InputFile),
   /// 把名字暂存到准备输出的存档中
   StoreNames,
   /// 将存档输出到新文件
@@ -246,7 +248,7 @@ impl CustomNameState {
   }
 
   /// 读取、识别并（必要时）转换用户选中的存档文件
-  fn load_save(&mut self, path: &Path) -> Result<(), String> {
+  fn load_save(&mut self, path: &InputFile) -> Result<(), String> {
     let mut bytes =
       read_bytes(path, Some(MAX_SAVE_FILE_SIZE)).map_err(|error| error.to_string())?;
     let game_info = parse_convertible_save(&bytes).map_err(|error| error.to_string())?;
@@ -273,7 +275,7 @@ impl CustomNameState {
 
     let save_slots = parse_save_slots(&bytes, true).map_err(|error| error.to_string())?;
 
-    self.input_file_path = path.to_string_lossy().into_owned();
+    self.input_file_path = path.display_name();
     self.save_bytes = bytes;
     self.save_slots = save_slots;
     self.selected_slots = [false; 3];

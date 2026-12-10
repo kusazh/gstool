@@ -1,9 +1,11 @@
 //! “注入密码”功能状态。
 //!
-//! `logic()`只负责校验ROM文件，`run()` 读ROM进行实际的密码自动输入程序注入和输出注入后的文件。
+//! `logic()`校验并记录输入文件，`run()`进行密码自动输入程序注入和输出。
 //! 与`password_export`联动，会处理`ResetPasswordSources`请求。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+use crate::io::InputFile;
 
 use crate::{
   core::{
@@ -31,6 +33,7 @@ pub struct SourceChoice {
 /// “注入密码”的状态
 #[derive(Debug, Default)]
 pub struct InjectPwdState {
+  input: Option<InputFile>,
   /// 输入ROM的路径（空 = 未选择）
   pub input_file_path: String,
   /// 三个级别的来源选择（0/1/2对应金/银/铜）
@@ -48,8 +51,8 @@ pub struct InjectPwdState {
 /// 本页的待办
 #[derive(Debug, Clone)]
 pub enum InjectPwdRequest {
-  /// 读取并校验用户选中的ROM（只做校验，不保留读取的字节）
-  Load(PathBuf),
+  /// 校验用户选中的ROM；浏览器保留文件字节，桌面端保留路径。
+  Load(InputFile),
 }
 
 impl InjectPwdState {
@@ -80,6 +83,7 @@ impl InjectPwdState {
 
   /// 纯内存改动，视图里直接调（清路径、清来源、清输出目录）
   pub fn reset(&mut self) {
+    self.input = None;
     self.input_file_path.clear();
     self.source = [None, None, None];
     self.out_dir.clear();
@@ -108,7 +112,8 @@ impl InjectPwdState {
           let result = analyze_rom_file(&path);
           match result {
             Ok(_) => {
-              self.input_file_path = path.to_string_lossy().into_owned();
+              self.input_file_path = path.display_name();
+              self.input = Some(path);
             }
             Err(e) => return Err(e),
           }
@@ -122,7 +127,11 @@ impl InjectPwdState {
   pub fn run(&mut self, sources: &PasswordSources) -> Result<(), String> {
     // 1. 读输入 ROM + 分析
     let path = Path::new(&self.input_file_path);
-    let (rom_bytes, analysis) = analyze_rom_file(path).map_err(|e| e.clone())?;
+    let input = self
+      .input
+      .as_ref()
+      .ok_or_else(|| "请先选择 ROM 文件！".to_owned())?;
+    let (rom_bytes, analysis) = analyze_rom_file(input)?;
 
     // 2. 获得注入类型
     let flags = [

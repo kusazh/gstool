@@ -50,6 +50,8 @@ impl<'a> egui::IntoAtoms<'a> for AtomsEnum {
 }
 
 pub struct App {
+  #[cfg(target_arch = "wasm32")]
+  pub download: Option<crate::io::download::Download>,
   pub preview: PwdInfoState,
   pub item_icon_img: Vec<TextureHandle>,
 
@@ -132,6 +134,8 @@ impl App {
     };
 
     Self {
+      #[cfg(target_arch = "wasm32")]
+      download: None,
       preview: PwdInfoState::default(),
       item_icon_img: handles,
 
@@ -217,6 +221,8 @@ impl App {
 
   /// 设置错误信息并打开错误Modal窗口。
   pub fn fail(&mut self, err_msg: String) {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::clear_outputs();
     self.err_msg = err_msg;
     self.err_modal_open = true;
   }
@@ -231,6 +237,8 @@ impl eframe::App for App {
   /// 各功能之后会有自己对应的状态（State），并各自有自己的`logic()`；
   /// 一帧内 `logic()` 先于 `ui()`，所以本帧登记的请求一定由**下一帧**的`logic()`消费。
   fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::clear_outputs();
     // Ctrl+Enter 快捷键
     if self.can_run()
       && !self.err_modal_open
@@ -291,6 +299,12 @@ impl eframe::App for App {
     }
     if let Err(msg) = self.c5.logic() {
       self.fail(msg);
+    }
+    #[cfg(target_arch = "wasm32")]
+    match crate::web::take_download() {
+      Ok(Some(download)) => self.download = Some(download),
+      Ok(None) => {}
+      Err(message) => self.fail(message),
     }
   }
 

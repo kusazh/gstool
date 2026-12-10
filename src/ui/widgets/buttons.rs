@@ -1,5 +1,7 @@
 use egui::{Button, Image, RichText};
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ui::widgets::icons::{CLIPBOARD, FOLDER};
 use crate::{
   logic::save_slot::SaveSlotEnum,
   ui::{
@@ -7,8 +9,8 @@ use crate::{
     widgets::{
       colors::{DANGER, DARK, LIGHT, PRIMARY, SECONDARY, SUCCESS, WARNING},
       icons::{
-        BAN, BOX_ARROW_DOWN, CLIPBOARD, COPY, FILE, FLOPPY, FOLDER, GLASS, NUMBER_1_CIRCLE_FILL,
-        NUMBER_2_CIRCLE_FILL, NUMBER_3_CIRCLE_FILL, PENCIL, RESET, RUN, TRASH,
+        BAN, BOX_ARROW_DOWN, COPY, FILE, FLOPPY, GLASS, NUMBER_1_CIRCLE_FILL, NUMBER_2_CIRCLE_FILL,
+        NUMBER_3_CIRCLE_FILL, PENCIL, RESET, RUN, TRASH,
       },
     },
   },
@@ -22,6 +24,7 @@ pub fn select_file_btn(svg_icon_size: f32) -> Button<'static> {
   .fill(PRIMARY)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn select_dir_btn(svg_icon_size: f32) -> Button<'static> {
   Button::new((
     Image::new(FOLDER).tint(LIGHT).max_height(svg_icon_size),
@@ -46,6 +49,7 @@ pub fn pwd_info_btn(svg_icon_size: f32) -> Button<'static> {
   .fill(SECONDARY)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn clipboard_btn(svg_icon_size: f32) -> Button<'static> {
   Button::new((
     Image::new(CLIPBOARD).tint(LIGHT).max_height(svg_icon_size),

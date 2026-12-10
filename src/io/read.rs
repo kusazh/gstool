@@ -1,9 +1,9 @@
-use std::{
-  fmt,
-  fs::File,
-  io::Read,
-  path::{Path, PathBuf},
-};
+use std::{fmt, path::PathBuf};
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::{fs::File, io::Read};
+
+use super::InputFile;
 
 use chardetng::{EncodingDetector, Iso2022JpDetection::Deny, Utf8Detection::Allow};
 
@@ -15,17 +15,24 @@ use crate::core::rom::{
 
 #[derive(Debug)]
 pub enum InputError {
+  #[cfg(not(target_arch = "wasm32"))]
   Open(PathBuf),
+  #[cfg(not(target_arch = "wasm32"))]
   Read(PathBuf),
   Empty(PathBuf),
-  TooLarge { file_path: PathBuf, max: u64 },
+  TooLarge {
+    file_path: PathBuf,
+    max: u64,
+  },
   Decode(PathBuf),
 }
 
 impl fmt::Display for InputError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
+      #[cfg(not(target_arch = "wasm32"))]
       Self::Open(file_path) => write!(f, "打开文件时发生错误：{}", file_path.display()),
+      #[cfg(not(target_arch = "wasm32"))]
       Self::Read(file_path) => write!(f, "读取文件时发生错误：{}", file_path.display()),
       Self::Empty(file_path) => write!(f, "文件内容为空：{}", file_path.display()),
       Self::TooLarge { file_path, max } => {
@@ -38,36 +45,56 @@ impl fmt::Display for InputError {
   }
 }
 
-pub fn read_bytes(path: &Path, max_size: Option<u64>) -> Result<Vec<u8>, InputError> {
-  let mut file = File::open(path).map_err(|_| InputError::Open(path.to_path_buf()))?;
-
-  let size = file
-    .metadata()
-    .map_err(|_| InputError::Read(path.to_path_buf()))?
-    .len();
-  if size == 0 {
-    return Err(InputError::Empty(path.to_path_buf()));
-  }
-
-  if let Some(max) = max_size
-    && size > max
+pub fn read_bytes(input: &InputFile, max_size: Option<u64>) -> Result<Vec<u8>, InputError> {
+  let path = input.path();
+  #[cfg(not(target_arch = "wasm32"))]
   {
-    return Err(InputError::TooLarge {
-      file_path: path.to_path_buf(),
-      max,
-    });
+    let mut file = File::open(path).map_err(|_| InputError::Open(path.to_path_buf()))?;
+
+    let size = file
+      .metadata()
+      .map_err(|_| InputError::Read(path.to_path_buf()))?
+      .len();
+    if size == 0 {
+      return Err(InputError::Empty(path.to_path_buf()));
+    }
+
+    if let Some(max) = max_size
+      && size > max
+    {
+      return Err(InputError::TooLarge {
+        file_path: path.to_path_buf(),
+        max,
+      });
+    }
+
+    let mut bytes = Vec::with_capacity(size as usize);
+    file
+      .read_to_end(&mut bytes)
+      .map_err(|_| InputError::Read(path.to_path_buf()))?;
+
+    Ok(bytes)
   }
-
-  let mut bytes = Vec::with_capacity(size as usize);
-  file
-    .read_to_end(&mut bytes)
-    .map_err(|_| InputError::Read(path.to_path_buf()))?;
-
-  Ok(bytes)
+  #[cfg(target_arch = "wasm32")]
+  {
+    let size = input.bytes.len() as u64;
+    if size == 0 {
+      return Err(InputError::Empty(path.to_path_buf()));
+    }
+    if let Some(max) = max_size
+      && size > max
+    {
+      return Err(InputError::TooLarge {
+        file_path: path.to_path_buf(),
+        max,
+      });
+    }
+    Ok(input.bytes.to_vec())
+  }
 }
 
-pub fn read_text(path: &Path, max_size: u64) -> Result<String, InputError> {
-  let bytes = read_bytes(path, Some(max_size))?;
+pub fn read_text(input: &InputFile, max_size: u64) -> Result<String, InputError> {
+  let bytes = read_bytes(input, Some(max_size))?;
 
   let mut detector = EncodingDetector::new(Deny);
   detector.feed(&bytes, true);
@@ -75,21 +102,21 @@ pub fn read_text(path: &Path, max_size: u64) -> Result<String, InputError> {
 
   let (text, has_error) = encoding.decode_with_bom_removal(&bytes);
   if has_error {
-    return Err(InputError::Decode(path.to_path_buf()));
+    return Err(InputError::Decode(input.path().to_path_buf()));
   }
 
   Ok(text.to_string())
 }
 
 /// 读取《开启的封印》ROM（上限 32MB）并分类
-pub fn classify_rom_file(path: &Path) -> Result<PatchSource, String> {
-  let bytes = read_bytes(path, Some(MAX_ROM_SIZE)).map_err(|e| e.to_string())?;
+pub fn classify_rom_file(input: &InputFile) -> Result<PatchSource, String> {
+  let bytes = read_bytes(input, Some(MAX_ROM_SIZE)).map_err(|e| e.to_string())?;
   Ok(classify(&bytes))
 }
 
 /// 读取《失落的时代》ROM（上限 32MB）并分析（连同字节一起返回，供注入时直接使用）
-pub fn analyze_rom_file(path: &Path) -> Result<(Vec<u8>, TlaRomAnalysis), String> {
-  let bytes = read_bytes(path, Some(MAX_ROM_SIZE)).map_err(|e| e.to_string())?;
+pub fn analyze_rom_file(input: &InputFile) -> Result<(Vec<u8>, TlaRomAnalysis), String> {
+  let bytes = read_bytes(input, Some(MAX_ROM_SIZE)).map_err(|e| e.to_string())?;
   let analysis = analyze(&bytes).map_err(|e| e.to_string())?;
   Ok((bytes, analysis))
 }

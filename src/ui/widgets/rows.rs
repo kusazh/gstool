@@ -9,21 +9,26 @@
 use std::path::PathBuf;
 
 use egui::{Checkbox, ComboBox, Label, RichText, TextEdit, Ui, Widget};
+#[cfg(not(target_arch = "wasm32"))]
 use rfd::FileDialog;
 
+use crate::io::{InputFile, picker::pick_file};
+
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ui::widgets::buttons::select_dir_btn;
 use crate::{
   logic::command::SubCommandEnum,
   ui::{
     page::{AppRequest, FrameCtx},
-    widgets::buttons::{pwd_info_btn, reset_btn, select_dir_btn, select_file_btn},
+    widgets::buttons::{pwd_info_btn, reset_btn, select_file_btn},
   },
 };
 
 /// 用户对`路径选择行`（文件、目录选择）做的动作
 #[derive(Debug, Clone, PartialEq)]
-pub enum PathAction {
+pub enum PathAction<T = PathBuf> {
   None,
-  Picked(PathBuf),
+  Picked(T),
   Reset,
 }
 
@@ -48,20 +53,21 @@ pub fn file_row(
   path: &mut String,
   svg_icon_size: f32,
   in_single_row: bool,
-) -> PathAction {
+) -> PathAction<InputFile> {
   let mut action = PathAction::None;
+  let compact = in_single_row && ui.available_width() < 540.0;
+  let picker_id = ui.make_persistent_id(("file_picker", label));
 
   if in_single_row {
     row_label(ui, label, hint, true);
   }
 
-  ui.horizontal(|ui| {
+  let mut controls = |ui: &mut Ui, path: &mut String| {
     if !in_single_row {
       row_label(ui, label, hint, true);
     }
-    if ui.add(select_file_btn(svg_icon_size)).clicked()
-      && let Some(file) = FileDialog::new().pick_file()
-    {
+    let clicked = ui.add(select_file_btn(svg_icon_size)).clicked();
+    if let Some(file) = pick_file(ui, picker_id, clicked) {
       action = PathAction::Picked(file);
     }
     if path.is_empty() {
@@ -70,7 +76,7 @@ pub fn file_row(
       action = PathAction::Reset;
     }
 
-    if in_single_row {
+    if in_single_row && !compact {
       ui.add(
         TextEdit::singleline(path)
           .interactive(false)
@@ -78,7 +84,22 @@ pub fn file_row(
           .desired_width(f32::INFINITY),
       );
     }
-  });
+  };
+
+  if compact {
+    // Keep both controls and filename inside the second grid cell.
+    ui.vertical(|ui| {
+      ui.horizontal(|ui| controls(ui, path));
+      ui.add(
+        TextEdit::singleline(path)
+          .interactive(false)
+          .hint_text(path_hint)
+          .desired_width(f32::INFINITY),
+      );
+    });
+  } else {
+    ui.horizontal(|ui| controls(ui, path));
+  }
 
   if in_single_row {
     ui.end_row();
@@ -98,6 +119,7 @@ pub fn file_row(
 /// 行末 -> 目录：`标签`+`【选择目录】`+`【重置】`+`只读路径框`（自动 `end_row()`）。
 ///
 /// 选中的目录同样只通过返回值报告，由调用方写入。
+#[cfg(not(target_arch = "wasm32"))]
 pub fn dir_row(
   ui: &mut Ui,
   label: &str,
@@ -150,6 +172,24 @@ pub fn dir_row(
     ui.end_row();
   }
   action
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn dir_row(
+  ui: &mut Ui,
+  _label: &str,
+  _hint: &str,
+  _path_hint: &str,
+  _path: &mut String,
+  _svg_icon_size: f32,
+  in_single_row: bool,
+) -> PathAction {
+  if in_single_row {
+    ui.label("结果保存方式");
+  }
+  ui.label("生成后点击下载；多个文件会打包为 ZIP。");
+  ui.end_row();
+  PathAction::None
 }
 
 /// 行末 -> 复选框：`标签`+`复选框`（自动 `end_row()`）

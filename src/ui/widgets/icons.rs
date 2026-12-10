@@ -32,12 +32,14 @@ pub const NUMBER_4_SQUARE_FILL: ImageSource =
   include_image!("../../../assets/icon_svg/4-square-fill.svg");
 
 pub const FILE: ImageSource = include_image!("../../../assets/icon_svg/file-earmark-fill.svg");
+#[cfg(not(target_arch = "wasm32"))]
 pub const FOLDER: ImageSource = include_image!("../../../assets/icon_svg/folder-fill.svg");
 pub const RESET: ImageSource = include_image!("../../../assets/icon_svg/arrow-clockwise.svg");
 pub const GLASS: ImageSource = include_image!("../../../assets/icon_svg/zoom-in.svg");
 
 pub const LIST: ImageSource = include_image!("../../../assets/icon_svg/list.svg");
 pub const INFO: ImageSource = include_image!("../../../assets/icon_svg/info-circle-fill.svg");
+#[cfg(not(target_arch = "wasm32"))]
 pub const DOOR: ImageSource = include_image!("../../../assets/icon_svg/door-open-fill.svg");
 
 pub const HEART: ImageSource = include_image!("../../../assets/icon_svg/heart-fill.svg");
@@ -50,6 +52,7 @@ pub const COPY: ImageSource = include_image!("../../../assets/icon_svg/copy.svg"
 pub const CHECK_MARK: ImageSource = include_image!("../../../assets/icon_svg/check-lg.svg");
 pub const X_MARK: ImageSource = include_image!("../../../assets/icon_svg/x-lg.svg");
 
+#[cfg(not(target_arch = "wasm32"))]
 pub const CLIPBOARD: ImageSource = include_image!("../../../assets/icon_svg/clipboard2-fill.svg");
 pub const FLOPPY: ImageSource = include_image!("../../../assets/icon_svg/floppy2-fill.svg");
 pub const TRASH: ImageSource = include_image!("../../../assets/icon_svg/trash3-fill.svg");

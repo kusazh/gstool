@@ -3,10 +3,9 @@
 //! ui侧只能经`request()`追加待办的request；
 //! 唯一进行IO操作的地方是`logic()`与`run()`。
 
-use std::{
-  fmt::Write as _,
-  path::{Path, PathBuf},
-};
+use std::{fmt::Write as _, path::Path};
+
+use crate::io::InputFile;
 
 use crate::{
   core::{
@@ -48,7 +47,7 @@ pub struct SaveConvertState {
 #[derive(Debug, Clone)]
 pub enum SaveConvertRequest {
   /// 读取并识别用户选中的存档文件（读文件必须等 `logic()`）
-  Load(PathBuf),
+  Load(InputFile),
 }
 
 impl SaveConvertState {
@@ -108,7 +107,7 @@ impl SaveConvertState {
         SaveConvertRequest::Load(path) => {
           // 验证存档文件
           let (save_vec, game_info) = Self::load_input(&path)?;
-          self.input_file_path = path.to_string_lossy().to_string();
+          self.input_file_path = path.display_name();
           self.save_bytes = save_vec;
           self.source = Some(game_info);
 
@@ -121,7 +120,7 @@ impl SaveConvertState {
   }
 
   /// 读取并识别用户选中的存档文件
-  fn load_input(path: &Path) -> Result<(Vec<u8>, GameInfo), String> {
+  fn load_input(path: &InputFile) -> Result<(Vec<u8>, GameInfo), String> {
     let bytes = read_bytes(path, Some(MAX_SAVE_FILE_SIZE)).map_err(|e| e.to_string())?;
     let info = parse_convertible_save(&bytes).map_err(|e| e.to_string())?;
     Ok((bytes, info))

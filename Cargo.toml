@@ -12,9 +12,7 @@ build = "build.rs"
 egui = { version = "0.38", default-features = false }
 eframe = { version = "0.38", default-features = false, features = [
     "glow",          # Use the glow rendering backend. Alternative: "wgpu".
-    "wayland",       # To support Linux (and CI)
-    "x11",           # To support older Linux distributions (restores one of the default features)
-    "system_fonts",
+    "default_fonts",
     "links",
     "clipboard",
 ] }
@@ -22,16 +20,29 @@ egui_extras = { version = "0.38", default-features = false, features = ["image",
 image = { version = "0.25", default-features = false, features = ["png"] }
 egui-notify = { git = "https://github.com/Hambaka/egui-notify.git", rev = "bb2b6f870989832403b195f2170d25c4332aace1" }
 phf = { version = "0.14", features = ["macros"] }
-rfd = "0.18"
 # zstd = "0.14"
 # ruzstd = "0.9"
 zrip-decode = "0.8"
 crc32fast = "1.5"
 chardetng = "1.0"
 encoding_rs = "0.8"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["wayland", "x11", "system_fonts"] }
+rfd = "0.18"
 arboard = { version = "3.7", default-features = false }
 # https://rustsec.org/advisories/RUSTSEC-2026-0543.html
 jiff = "1.1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlCanvasElement", "Window"] }
+zip = { version = "2.4", default-features = false }
+
+[dev-dependencies]
+zip = { version = "2.4", default-features = false }
 
 [build-dependencies]
 serde_json = "1.0"

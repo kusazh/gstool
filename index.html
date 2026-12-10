@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#202124">
+    <meta name="description" content="黄金太阳密码、存档与汉化工具。所有文件均在浏览器本地处理。">
+    <title>GSTool — 黄金太阳工具</title>
+    <link data-trunk rel="rust" data-bin="gstool" data-wasm-opt="0">
+    <link data-trunk rel="copy-file" href="assets/fonts/OFL.txt" data-target-path="licenses">
+    <link data-trunk rel="copy-file" href="LICENSE" data-target-path="licenses">
+    <link data-trunk rel="copy-file" href="LICENSE-3RD-PARTY" data-target-path="licenses">
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #202124; color: #eee; }
+      #gstool_canvas { width: 100%; height: 100%; display: block; }
+      #loading { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; font: 16px/1.8 system-ui, sans-serif; white-space: pre-wrap; }
+      #loading small { color: #aaa; }
+    </style>
+  </head>
+  <body>
+    <canvas id="gstool_canvas" aria-label="GSTool 黄金太阳工具"></canvas>
+    <div id="loading"><div>正在载入 GSTool…</div><small>文件在此设备上处理，不会上传。</small></div>
+    <noscript>GSTool 需要启用 JavaScript。</noscript>
+  </body>
+</html>

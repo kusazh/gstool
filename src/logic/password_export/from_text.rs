@@ -8,10 +8,11 @@
 //! 不走三个页面共用的 `write_outputs`
 
 use std::{
-  env,
   fmt::Write as _,
   path::{Path, PathBuf},
 };
+
+use crate::io::InputFile;
 
 use crate::{
   core::{
@@ -23,8 +24,8 @@ use crate::{
     },
   },
   io::{
-    clipboard_get_text, derived_output_dir, input_dir, read_text, sheet_from_password_bytes,
-    sheet_from_password_data, write_converted_password_text,
+    derived_output_dir, read_text, sheet_from_password_bytes, sheet_from_password_data,
+    write_converted_password_text,
   },
   logic::{
     password_export::shared::{ExportOptions, Subject, output_notes, write_outputs},
@@ -35,6 +36,8 @@ use crate::{
 /// ② 密码文本子页状态
 #[derive(Debug, Default)]
 pub struct FromTextState {
+  #[cfg(target_arch = "wasm32")]
+  pub pasted_text: String,
   /// 密码文本文件路径（来源为剪贴板时为空）
   pub input_file_path: String,
   /// 目标密码级别（仅用于降级；`None` = 与源同级）
@@ -62,9 +65,12 @@ pub struct FromTextState {
 #[derive(Debug, Clone)]
 pub enum FromTextRequest {
   /// 读取并解析用户选中的密码文本文件（读文件必须等`logic()`）
-  LoadFile(PathBuf),
+  LoadFile(InputFile),
   /// 读取并解析剪贴板里的密码文本（读剪贴板必须等`logic()`）
+  #[cfg(not(target_arch = "wasm32"))]
   LoadClipboard,
+  #[cfg(target_arch = "wasm32")]
+  LoadText(String),
 }
 
 impl FromTextState {
@@ -104,6 +110,8 @@ impl FromTextState {
   ///
   /// 清空`注入密码`中`pwd_src`的联动由`AppRequest::ResetPasswordSources`负责（ui侧另行登记）。
   pub fn reset(&mut self, sources: &mut PasswordSources) {
+    #[cfg(target_arch = "wasm32")]
+    self.pasted_text.clear();
     self.input_file_path.clear();
     sources.reset_text();
     self.reset_options();
@@ -131,15 +139,23 @@ impl FromTextState {
           let text = read_text(&path, 0x10_0000).map_err(|e| e.to_string())?;
           let parsed_password = parse_password_text(&text).map_err(|e| e.to_string())?;
 
-          self.input_file_path = path.to_string_lossy().to_string();
+          self.input_file_path = path.display_name();
           sources.text = Some(Self::into_loaded(&parsed_password));
           self.reset_options();
         }
+        #[cfg(not(target_arch = "wasm32"))]
         FromTextRequest::LoadClipboard => {
-          let text = clipboard_get_text()?;
+          let text = crate::io::clipboard_get_text()?;
           let parsed_password = parse_password_text(&text).map_err(|e| e.to_string())?;
 
           // 剪贴板来源没有输入文件，路径清空
+          self.input_file_path.clear();
+          sources.text = Some(Self::into_loaded(&parsed_password));
+          self.reset_options();
+        }
+        #[cfg(target_arch = "wasm32")]
+        FromTextRequest::LoadText(text) => {
+          let parsed_password = parse_password_text(&text).map_err(|e| e.to_string())?;
           self.input_file_path.clear();
           sources.text = Some(Self::into_loaded(&parsed_password));
           self.reset_options();
@@ -214,9 +230,16 @@ fn build_job(state: &FromTextState, sources: &PasswordSources) -> Result<TextJob
   // Get output directory.
   let output_dir = if state.out_dir.is_empty() {
     if state.input_file_path.is_empty() {
-      let current_exe_path =
-        env::current_exe().map_err(|_| "无法获取程序所在目录！".to_string())?;
-      input_dir(&current_exe_path).join("剪贴板_输出")
+      #[cfg(not(target_arch = "wasm32"))]
+      {
+        let current_exe_path =
+          std::env::current_exe().map_err(|_| "无法获取程序所在目录！".to_string())?;
+        crate::io::input_dir(&current_exe_path).join("剪贴板_输出")
+      }
+      #[cfg(target_arch = "wasm32")]
+      {
+        PathBuf::from("密码_输出")
+      }
     } else {
       derived_output_dir(Path::new(&state.input_file_path))
     }

@@ -12,6 +12,8 @@ use std::{
   path::{Path, PathBuf},
 };
 
+use crate::io::InputFile;
+
 use crate::{
   core::{
     enums::{GameRegion, PasswordGrade, PasswordVersion},
@@ -58,7 +60,7 @@ pub struct FromDumpState {
 #[derive(Debug, Clone)]
 pub enum FromDumpRequest {
   /// 读取并解析用户选中的内存转储文件（读文件必须等`logic()`）
-  Load(PathBuf),
+  Load(InputFile),
 }
 
 impl FromDumpState {
@@ -123,7 +125,7 @@ impl FromDumpState {
           let bytes = read_bytes(&path, Some(0x10_0000)).map_err(|e| e.to_string())?;
           let parsed_password_bytes = parse_password_bytes(bytes).map_err(|e| e.to_string())?;
 
-          self.input_file_path = path.to_string_lossy().to_string();
+          self.input_file_path = path.display_name();
           sources.dump = Some(LoadedPassword {
             bytes: parsed_password_bytes.bytes,
             bits: parsed_password_bytes.bits,

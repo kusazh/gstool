@@ -1,7 +1,7 @@
 //! ② 密码文本子页视图：ui侧只负责画widget、登记下一帧logic侧要处理的request。
 
+use crate::io::picker::pick_file;
 use egui::{Grid, Label, TextEdit, Ui, Widget};
-use rfd::FileDialog;
 
 use crate::{
   core::enums::{GameRegion, PasswordGrade},
@@ -13,7 +13,7 @@ use crate::{
   ui::{
     page::{AppRequest, FrameCtx},
     widgets::{
-      buttons::{clipboard_btn, reset_btn, select_file_btn},
+      buttons::{reset_btn, select_file_btn},
       rows::{PathAction, checkbox_row, combo_row, dir_row, pwd_info_checkbox_row},
     },
   },
@@ -38,6 +38,31 @@ pub fn show(
   Label::new(DESC_C1S2).selectable(false).ui(ui);
   ui.add_space(16.0);
 
+  #[cfg(target_arch = "wasm32")]
+  {
+    ui.label("粘贴密码文本，或使用下方按钮选择文本文件：");
+    egui::ScrollArea::vertical()
+      .id_salt("pasted_password")
+      .max_height(120.0)
+      .show(ui, |ui| {
+        ui.add(
+          TextEdit::multiline(&mut state.pasted_text)
+            .desired_rows(3)
+            .desired_width(f32::INFINITY),
+        );
+      });
+    if ui
+      .add_enabled(
+        !state.pasted_text.trim().is_empty(),
+        egui::Button::new("载入粘贴的密码"),
+      )
+      .clicked()
+    {
+      state.request(FromTextRequest::LoadText(state.pasted_text.clone()));
+    }
+    ui.add_space(8.0);
+  }
+
   Grid::new("ID_GRID_C1S2")
     .num_columns(2)
     .spacing([20.0, 5.0])
@@ -49,13 +74,15 @@ pub fn show(
         .ui(ui)
         .on_hover_text("《黄金太阳》的密码文本的输入来源。");
       ui.horizontal(|ui| {
-        if ui.add(clipboard_btn(f_ctx.svg_icon_size)).clicked() {
+        #[cfg(not(target_arch = "wasm32"))]
+        if ui.add(crate::ui::widgets::buttons::clipboard_btn(f_ctx.svg_icon_size)).clicked() {
           // 登记从剪贴板读取密码文本并解析的请求，由下一帧的`logic()`实际进行处理
           state.request(FromTextRequest::LoadClipboard);
         }
 
-        if ui.add(select_file_btn(f_ctx.svg_icon_size)).clicked()
-          && let Some(file) = FileDialog::new().pick_file() {
+        let clicked = ui.add(select_file_btn(f_ctx.svg_icon_size)).clicked();
+        let picker_id = ui.make_persistent_id("password_text_picker");
+        if let Some(file) = pick_file(ui, picker_id, clicked) {
             // 登记读取密码文本文件并解析的请求，由下一帧的`logic()`实际进行处理
             state.request(FromTextRequest::LoadFile(file));
           }

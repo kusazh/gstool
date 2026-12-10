@@ -1,8 +1,11 @@
+use std::path::Path;
+
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
   fmt,
   fs::{self, File},
   io::Write,
-  path::{Path, PathBuf},
+  path::PathBuf,
 };
 
 use crate::{
@@ -14,6 +17,7 @@ use crate::{
 };
 
 #[derive(Debug)]
+#[cfg(not(target_arch = "wasm32"))]
 pub enum OutputError {
   NotADirectory(PathBuf),
   CreateFileFailed(PathBuf),
@@ -21,6 +25,7 @@ pub enum OutputError {
   WriteFailed(PathBuf),
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl fmt::Display for OutputError {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
@@ -36,6 +41,10 @@ impl fmt::Display for OutputError {
   }
 }
 
+#[cfg(target_arch = "wasm32")]
+pub type OutputError = String;
+
+#[cfg(not(target_arch = "wasm32"))]
 fn ensure_dir(dir: &Path) -> Result<(), OutputError> {
   if dir.is_dir() {
     return Ok(());
@@ -52,17 +61,25 @@ fn ensure_dir(dir: &Path) -> Result<(), OutputError> {
 
 /// 把字节写入 `dir/file_name`（目录不存在时创建）
 pub fn write_named_bytes(dir: &Path, file_name: &str, bytes: &[u8]) -> Result<(), OutputError> {
-  ensure_dir(dir)?;
-  let file_path = dir.join(file_name);
+  #[cfg(not(target_arch = "wasm32"))]
+  {
+    ensure_dir(dir)?;
+    let file_path = dir.join(file_name);
 
-  let mut file =
-    File::create(&file_path).map_err(|_| OutputError::CreateFileFailed(file_path.clone()))?;
+    let mut file =
+      File::create(&file_path).map_err(|_| OutputError::CreateFileFailed(file_path.clone()))?;
 
-  file
-    .write_all(bytes)
-    .map_err(|_| OutputError::WriteFailed(file_path.clone()))?;
+    file
+      .write_all(bytes)
+      .map_err(|_| OutputError::WriteFailed(file_path.clone()))?;
 
-  Ok(())
+    Ok(())
+  }
+  #[cfg(target_arch = "wasm32")]
+  {
+    crate::web::stage_output(dir.join(file_name), bytes.to_vec());
+    Ok(())
+  }
 }
 
 /// 把文本写入 `dir/file_name`（目录不存在时创建）

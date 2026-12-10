@@ -9,6 +9,8 @@ use std::{
   path::{Path, PathBuf},
 };
 
+use crate::io::InputFile;
+
 use crate::{
   core::{
     enums::{GameRegion, PasswordGrade, PasswordVersion},
@@ -57,7 +59,7 @@ pub struct FromSaveState {
 #[derive(Debug, Clone)]
 pub enum FromSaveRequest {
   /// 读取并解析用户选中的存档文件（读文件必须等 `logic()`）
-  Load(PathBuf),
+  Load(InputFile),
 }
 
 impl FromSaveState {
@@ -125,7 +127,7 @@ impl FromSaveState {
           let save_slots =
             parse_save_slots(&bytes, self.export_all_saves).map_err(|e| e.to_string())?;
 
-          self.input_file_path = path.to_string_lossy().to_string();
+          self.input_file_path = path.display_name();
           sources.save = save_slots;
           self.reset_options();
         }
